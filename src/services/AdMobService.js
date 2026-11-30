@@ -1,11 +1,9 @@
 // MATCH STICKS — Production AdMob Service for Interstitial Ads
 // App ID: ca-app-pub-8090216489030865~2763064514
 // Ad Unit ID: ca-app-pub-8090216489030865/5022482067
-// Test Unit ID: ca-app-pub-3940256099942544/1033173712
 
 export const ADMOB_APP_ID = 'ca-app-pub-8090216489030865~2763064514';
 export const ADMOB_INTERSTITIAL_ID = 'ca-app-pub-8090216489030865/5022482067';
-export const TEST_INTERSTITIAL_ID = 'ca-app-pub-3940256099942544/1033173712';
 
 let GoogleMobileAds = null;
 let isNativeAdMobAvailable = false;
@@ -34,7 +32,6 @@ class AdMobManager {
     this.isLoaded = false;
     this.isLoading = false;
     this.initStarted = false;
-    this.currentUnitId = ADMOB_INTERSTITIAL_ID;
     this.onAdClosedCallback = null;
     this.pendingShowCallback = null;
     this.retryTimeout = null;
@@ -61,7 +58,7 @@ class AdMobManager {
   }
 
   // Google Mobile Ads requires a fresh InterstitialAd instance for each impression.
-  // Re-using a spent ad instance causes silent failure or "ad already shown" error.
+  // We ONLY load the real production ad unit ID (no test ads).
   createAndLoad() {
     if (this.isLoading || this.isLoaded) return;
 
@@ -71,17 +68,14 @@ class AdMobManager {
     try {
       const InterstitialAd = gma.InterstitialAd || (gma.default && gma.default.InterstitialAd);
       const AdEventType = gma.AdEventType || (gma.default && gma.default.AdEventType);
-      const TestIds = gma.TestIds || (gma.default && gma.default.TestIds);
 
       if (!InterstitialAd || !AdEventType) return;
 
       // Clean up previous listeners & instance
       this.cleanUpCurrentAd();
 
-      // Use currentUnitId, or official Test ID if specified
-      const unitId = this.currentUnitId || (TestIds ? TestIds.INTERSTITIAL : TEST_INTERSTITIAL_ID);
-
-      this.interstitial = InterstitialAd.createForAdRequest(unitId, {
+      // ALWAYS request the real production ad unit ID
+      this.interstitial = InterstitialAd.createForAdRequest(ADMOB_INTERSTITIAL_ID, {
         requestNonPersonalizedAdsOnly: true,
       });
 
@@ -105,8 +99,6 @@ class AdMobManager {
       const unsubClosed = this.interstitial.addAdEventListener(AdEventType.CLOSED, () => {
         this.isLoaded = false;
         this.isLoading = false;
-        // Always reset back to production ad unit so real ads are attempted first every time
-        this.currentUnitId = ADMOB_INTERSTITIAL_ID;
         if (this.onAdClosedCallback) {
           const cb = this.onAdClosedCallback;
           this.onAdClosedCallback = null;
@@ -120,18 +112,9 @@ class AdMobManager {
       const unsubError = this.interstitial.addAdEventListener(AdEventType.ERROR, (error) => {
         this.isLoaded = false;
         this.isLoading = false;
-        if (__DEV__) console.warn('AdMob Interstitial load/show error:', error);
+        if (__DEV__) console.warn('AdMob Interstitial load error:', error);
 
-        // If live ad unit failed (e.g. unlinked app / closed testing Error 3: No fill),
-        // fallback to Google official Test ID immediately so ads ALWAYS work for testing!
-        if (this.currentUnitId === ADMOB_INTERSTITIAL_ID) {
-          this.currentUnitId = (TestIds && TestIds.INTERSTITIAL) || TEST_INTERSTITIAL_ID;
-          this.cleanUpCurrentAd();
-          this.createAndLoad();
-          return;
-        }
-
-        // If even the test unit failed or error occurred during show
+        // If mid-show or show requested, notify pending show
         if (this.pendingShowCallback) {
           const showFn = this.pendingShowCallback;
           this.pendingShowCallback = null;
@@ -146,12 +129,11 @@ class AdMobManager {
 
         this.cleanUpCurrentAd();
 
-        // Exponential backoff retry
+        // Retry loading the real ad with backoff
         this.retryAttempts = Math.min(this.retryAttempts + 1, 4);
-        const delay = Math.min(30000, 4000 * Math.pow(1.5, this.retryAttempts - 1));
+        const delay = Math.min(20000, 3000 * Math.pow(1.5, this.retryAttempts - 1));
         if (this.retryTimeout) clearTimeout(this.retryTimeout);
         this.retryTimeout = setTimeout(() => {
-          this.currentUnitId = ADMOB_INTERSTITIAL_ID;
           this.createAndLoad();
         }, delay);
       });
@@ -218,7 +200,7 @@ class AdMobManager {
       }
     }
 
-    // 2. If ad is currently loading or needs to start loading, wait up to 3.2 seconds for it!
+    // 2. If ad is currently loading or needs to start loading, wait up to 3.5 seconds for it!
     if (!this.isLoading) {
       this.createAndLoad();
     }
@@ -234,7 +216,7 @@ class AdMobManager {
           onComplete();
         }
       }
-    }, 3200);
+    }, 3500);
 
     this.pendingShowCallback = (success) => {
       if (finished) return;

@@ -713,17 +713,22 @@ export default function GameScreen({ level = 1, onBack, onLevels, onHome, onNext
                                     setWinVisible(false);
                                     const nextLvl = currentLevel + 1;
                                     saveCurrentLevel(nextLvl);
-                                    // Seamlessly display interstitial ad between levels
-                                    adMobService.showInterstitial({
-                                        onComplete: () => {
-                                            loadLevel(nextLvl);
-                                            if (onNextLevel) onNextLevel(nextLvl);
-                                        },
-                                        onFallback: () => {
-                                            loadLevel(nextLvl);
-                                            if (onNextLevel) onNextLevel(nextLvl);
-                                        },
-                                    });
+                                    // Ad appears only after every 5 levels (e.g. after level 5, 10, 15, 20...)
+                                    if (currentLevel % 5 === 0) {
+                                        adMobService.showInterstitial({
+                                            onComplete: () => {
+                                                loadLevel(nextLvl);
+                                                if (onNextLevel) onNextLevel(nextLvl);
+                                            },
+                                            onFallback: () => {
+                                                loadLevel(nextLvl);
+                                                if (onNextLevel) onNextLevel(nextLvl);
+                                            },
+                                        });
+                                    } else {
+                                        loadLevel(nextLvl);
+                                        if (onNextLevel) onNextLevel(nextLvl);
+                                    }
                                 }}
                                 style={styles.winBtn}
                             />
