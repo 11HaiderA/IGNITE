@@ -20,6 +20,7 @@ import { colors, fonts } from '../theme';
 import ToggleSwitch from '../components/ToggleSwitch';
 import EmberBackground from '../src/components/EmberBackground';
 import SoundManager from '../src/audio/SoundManager';
+import adMobService from '../src/services/AdMobService';
 
 const { height: screenH } = Dimensions.get('window');
 
@@ -28,6 +29,14 @@ export default function SettingsScreen({ onBack }) {
   const [music, setMusic] = useState(SoundManager.isMusicEnabled());
   const [vibration, setVibration] = useState(true);
   const [notif, setNotif] = useState(true);
+  const [adDiag, setAdDiag] = useState(adMobService.getDiagnostics());
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setAdDiag(adMobService.getDiagnostics());
+    }, 1500);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -131,6 +140,18 @@ export default function SettingsScreen({ onBack }) {
               <ToggleSwitch value={notif} onValueChange={setNotif} />
             </View>
           </View>
+
+          <Pressable
+            onPress={() => {
+              adMobService.createAndLoad();
+              setAdDiag(adMobService.getDiagnostics());
+            }}
+            style={styles.diagFooter}
+          >
+            <Text style={styles.diagText}>
+              {`v1.0.0 (6) • Ads: ${adDiag.status}${adDiag.error ? ` (${adDiag.error})` : ''}`}
+            </Text>
+          </Pressable>
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -204,5 +225,16 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: '#F3E2C6',
     letterSpacing: 0.5,
+  },
+  diagFooter: {
+    alignItems: 'center',
+    paddingVertical: 8,
+    opacity: 0.55,
+  },
+  diagText: {
+    fontFamily: fonts.body700,
+    fontSize: 11,
+    color: '#C7A987',
+    textAlign: 'center',
   },
 });

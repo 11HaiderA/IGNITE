@@ -357,13 +357,14 @@ export default function GameScreen({ level = 1, onBack, onLevels, onHome, onNext
                 if (remainingLives <= 0) {
                     // Out of 3 lives! Level failed -> Show interstitial ad, then show TryAgainModal
                     setTimeout(() => {
-                        setIsLocked(false);
                         setAdPurpose('levelFailed');
                         adMobService.showInterstitial({
                             onComplete: () => {
+                                setIsLocked(false);
                                 setTryAgainVisible(true);
                             },
                             onFallback: () => {
+                                setIsLocked(false);
                                 setAdModalVisible(true);
                             },
                         });
@@ -411,10 +412,14 @@ export default function GameScreen({ level = 1, onBack, onLevels, onHome, onNext
     const handleResetPress = () => {
         if (isLocked) return;
         SoundManager.playSfx('tap');
+        setIsLocked(true);
         setAdPurpose('reset');
         adMobService.showInterstitial({
             onComplete: () => grantReward('reset'),
-            onFallback: () => setAdModalVisible(true),
+            onFallback: () => {
+                setIsLocked(false);
+                setAdModalVisible(true);
+            },
         });
     };
 
@@ -422,10 +427,14 @@ export default function GameScreen({ level = 1, onBack, onLevels, onHome, onNext
     const handleHintPress = () => {
         if (isLocked) return;
         SoundManager.playSfx('tap');
+        setIsLocked(true);
         setAdPurpose('hint');
         adMobService.showInterstitial({
             onComplete: () => grantReward('hint'),
-            onFallback: () => setAdModalVisible(true),
+            onFallback: () => {
+                setIsLocked(false);
+                setAdModalVisible(true);
+            },
         });
     };
 
